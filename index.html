@@ -1,0 +1,1310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>PIXEL QUEST</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#000;overflow:hidden;display:flex;align-items:center;justify-content:center;width:100vw;height:100vh;font-family:monospace}
+canvas{display:block}
+#ui{position:fixed;top:0;left:0;width:100%;pointer-events:none;z-index:10;padding:8px 12px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+#left-hud{display:flex;flex-direction:column;gap:4px}
+#hplabel{color:#fff;font-size:10px;letter-spacing:1px;text-shadow:1px 1px #000}
+#hptrack{width:110px;height:10px;background:#400;border:2px solid #888;border-radius:2px;overflow:hidden}
+#hpfill{height:100%;background:linear-gradient(90deg,#e00,#f55);transition:width .15s}
+#mptrack{width:110px;height:7px;background:#004;border:2px solid #668;border-radius:2px;overflow:hidden;margin-top:2px}
+#mpfill{height:100%;background:linear-gradient(90deg,#06f,#4af);transition:width .15s}
+#xptrack{width:110px;height:5px;background:#220;border:2px solid #664;border-radius:2px;overflow:hidden;margin-top:2px}
+#xpfill{height:100%;background:linear-gradient(90deg,#fa0,#ff6);transition:width .3s}
+#right-hud{display:flex;flex-direction:column;align-items:flex-end;gap:3px}
+#lvl{color:#ffd700;font-size:11px;text-shadow:1px 1px #000;letter-spacing:1px}
+#kills{color:#adf;font-size:10px;text-shadow:1px 1px #000}
+#gold{color:#ffd700;font-size:10px;text-shadow:1px 1px #000}
+#zone{color:#aaffaa;font-size:10px;text-shadow:1px 1px #000;letter-spacing:1px}
+#skillbar{position:fixed;bottom:8px;right:8px;display:flex;gap:6px;z-index:10;pointer-events:all}
+.skillslot{width:52px;height:52px;border:2px solid #666;border-radius:8px;background:rgba(0,0,0,0.75);display:flex;align-items:center;justify-content:center;flex-direction:column;font-size:10px;color:#aaa;position:relative;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.skillslot:active{transform:scale(0.9)}
+.skillslot.ready{border-color:#ffaa00;color:#ffaa00;box-shadow:0 0 6px rgba(255,170,0,0.4)}
+.skillslot.oncd{border-color:#444;color:#555}
+.skillcd{position:absolute;bottom:0;left:0;height:4px;background:#ffaa00;border-radius:0 0 6px 6px}
+#combo{position:fixed;top:50%;right:12px;transform:translateY(-50%);color:#ff6600;font-size:18px;font-weight:bold;text-shadow:2px 2px #000,0 0 15px #ff6600;pointer-events:none;z-index:15;display:none;letter-spacing:2px}
+#msg{position:fixed;top:45%;left:50%;transform:translate(-50%,-50%);color:#ffd700;font-size:18px;text-shadow:2px 2px #000,0 0 20px #ffd700;pointer-events:none;z-index:20;display:none;text-align:center;letter-spacing:2px;line-height:1.7;white-space:pre-line}
+/* Inventory panel */
+#inv{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(10,10,20,0.97);border:2px solid #556;border-radius:6px;padding:14px;z-index:30;display:none;min-width:260px;pointer-events:all}
+#inv h2{color:#ffd700;font-size:13px;letter-spacing:2px;margin-bottom:10px;text-align:center}
+#inv-grid{display:grid;grid-template-columns:repeat(5,44px);gap:6px;margin-bottom:10px}
+.inv-slot{width:44px;height:44px;border:2px solid #445;border-radius:4px;background:#0a0a15;display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative;font-size:9px;color:#888;text-align:center}
+.inv-slot:hover{border-color:#ffd700}
+.inv-slot.equipped{border-color:#4af;background:#001825}
+.inv-slot .qty{position:absolute;bottom:2px;right:3px;font-size:8px;color:#ffd700}
+#inv-stats{color:#aaa;font-size:10px;line-height:1.8;border-top:1px solid #334;padding-top:8px}
+#inv-close{background:none;border:1px solid #556;color:#aaa;padding:4px 12px;cursor:pointer;font-family:monospace;font-size:10px;letter-spacing:1px;display:block;margin:8px auto 0}
+#inv-close:hover{border-color:#ffd700;color:#ffd700}
+/* Skill tree */
+#skilltree{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(10,10,20,0.97);border:2px solid #446;border-radius:6px;padding:14px;z-index:30;display:none;pointer-events:all;min-width:280px}
+#skilltree h2{color:#4af;font-size:13px;letter-spacing:2px;margin-bottom:4px;text-align:center}
+#sp-display{color:#ffd700;font-size:10px;text-align:center;margin-bottom:10px}
+#skill-nodes{display:grid;grid-template-columns:repeat(3,80px);gap:8px;justify-content:center}
+.skill-node{border:2px solid #334;border-radius:4px;background:#0a0a15;padding:6px;text-align:center;cursor:pointer}
+.skill-node.unlocked{border-color:#4af;background:#001825}
+.skill-node.maxed{border-color:#ffd700;background:#1a1000}
+.skill-node:hover:not(.locked){border-color:#fff}
+.skill-node.locked{opacity:0.4;cursor:not-allowed}
+.skill-node .sname{color:#ccc;font-size:9px;letter-spacing:1px;display:block;margin-bottom:2px}
+.skill-node .slvl{color:#ffd700;font-size:8px}
+.skill-node .sdesc{color:#888;font-size:7px;margin-top:2px}
+#skilltree-close{background:none;border:1px solid #446;color:#aaa;padding:4px 12px;cursor:pointer;font-family:monospace;font-size:10px;letter-spacing:1px;display:block;margin:10px auto 0}
+/* Dialog box */
+#dialog{position:fixed;bottom:60px;left:50%;transform:translateX(-50%);background:rgba(10,10,20,0.97);border:2px solid #556;border-radius:6px;padding:12px 16px;z-index:30;display:none;max-width:320px;width:90%;pointer-events:all}
+#dialog-name{color:#ffd700;font-size:11px;letter-spacing:1px;margin-bottom:6px}
+#dialog-text{color:#ddd;font-size:10px;line-height:1.6;margin-bottom:10px}
+#dialog-opts{display:flex;flex-direction:column;gap:4px}
+.dialog-opt{background:none;border:1px solid #445;color:#aaa;padding:4px 8px;cursor:pointer;font-family:monospace;font-size:9px;text-align:left;border-radius:2px}
+.dialog-opt:hover{border-color:#ffd700;color:#ffd700}
+/* Shop */
+#shop{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(10,10,20,0.97);border:2px solid #664;border-radius:6px;padding:14px;z-index:30;display:none;pointer-events:all;min-width:280px}
+#shop h2{color:#ffd700;font-size:13px;letter-spacing:2px;margin-bottom:4px;text-align:center}
+#shop-gold{color:#ffd700;font-size:10px;text-align:center;margin-bottom:10px}
+#shop-items{display:flex;flex-direction:column;gap:6px}
+.shop-item{display:flex;justify-content:space-between;align-items:center;border:1px solid #334;border-radius:3px;padding:6px 8px}
+.shop-item-info{color:#ccc;font-size:10px}
+.shop-item-info .item-desc{color:#888;font-size:8px}
+.shop-buy{background:none;border:1px solid #664;color:#ffd700;padding:3px 8px;cursor:pointer;font-family:monospace;font-size:9px;border-radius:2px}
+.shop-buy:hover{background:#332200}
+#shop-close{background:none;border:1px solid #664;color:#aaa;padding:4px 12px;cursor:pointer;font-family:monospace;font-size:10px;letter-spacing:1px;display:block;margin:10px auto 0}
+/* Boss HP */
+#bossbar{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);display:none;flex-direction:column;align-items:center;gap:3px;z-index:10;pointer-events:none}
+#bossname{color:#ff4444;font-size:11px;letter-spacing:2px;text-shadow:0 0 10px #ff4444}
+#bosshptrack{width:200px;height:12px;background:#400;border:2px solid #f44;border-radius:2px;overflow:hidden}
+#bosshpfill{height:100%;background:linear-gradient(90deg,#800,#f44);transition:width .15s}
+#bossphasebar{color:#ff8800;font-size:9px;letter-spacing:1px;margin-top:1px}
+</style>
+</head>
+<body>
+<div id="ui">
+  <div id="left-hud">
+    <div id="hplabel">HP &nbsp;<span id="hpnum" style="color:#f88;font-size:9px"></span></div>
+    <div id="hptrack"><div id="hpfill"></div></div>
+    <div id="mptrack"><div id="mpfill"></div></div>
+    <div id="xptrack"><div id="xpfill"></div></div>
+  </div>
+  <div id="right-hud">
+    <div id="lvl">LV 1</div>
+    <div id="zone">FOREST</div>
+    <div id="gold">&#9733; 0</div>
+    <div id="kills">&#9760; 0</div>
+  </div>
+</div>
+<div id="skillbar">
+  <div class="skillslot ready" id="sk0" ontouchstart="window._castSkill&&window._castSkill(0)" onclick="window._castSkill&&window._castSkill(0)"><span style="font-size:18px">🔥</span><span>FIRE</span><div class="skillcd" id="sk0cd" style="width:0%"></div></div>
+  <div class="skillslot ready" id="sk1" ontouchstart="window._castSkill&&window._castSkill(1)" onclick="window._castSkill&&window._castSkill(1)"><span style="font-size:18px">⚡</span><span>BOLT</span><div class="skillcd" id="sk1cd" style="width:0%"></div></div>
+  <div class="skillslot ready" id="sk2" ontouchstart="window._castSkill&&window._castSkill(2)" onclick="window._castSkill&&window._castSkill(2)"><span style="font-size:18px">🛡</span><span>WARD</span><div class="skillcd" id="sk2cd" style="width:0%"></div></div>
+</div>
+<div id="combo"></div>
+<div id="talkbtn" style="position:fixed;bottom:80px;left:50%;transform:translateX(-50%);display:none;z-index:10;pointer-events:all">
+  <button ontouchstart="window._talkNPC&&window._talkNPC()" onclick="window._talkNPC&&window._talkNPC()" style="background:rgba(10,10,20,0.9);border:2px solid #ffd700;color:#ffd700;padding:8px 22px;font-family:monospace;font-size:12px;letter-spacing:2px;border-radius:4px;touch-action:manipulation;cursor:pointer">[ TALK ]</button>
+</div>
+<div id="msg"></div>
+<!-- Inventory -->
+<div id="inv">
+  <h2>[ INVENTORY ]</h2>
+  <div id="inv-grid"></div>
+  <div id="inv-stats"></div>
+  <button id="inv-close">CLOSE [I]</button>
+</div>
+<!-- Skill Tree -->
+<div id="skilltree">
+  <h2>[ SKILL TREE ]</h2>
+  <div id="sp-display">Skill Points: 0</div>
+  <div id="skill-nodes"></div>
+  <button id="skilltree-close">CLOSE [K]</button>
+</div>
+<!-- Dialog -->
+<div id="dialog">
+  <div id="dialog-name"></div>
+  <div id="dialog-text"></div>
+  <div id="dialog-opts"></div>
+</div>
+<!-- Shop -->
+<div id="shop">
+  <h2>[ SHOP ]</h2>
+  <div id="shop-gold"></div>
+  <div id="shop-items"></div>
+  <button id="shop-close">CLOSE</button>
+</div>
+<!-- Boss bar -->
+<div id="bossbar">
+  <div id="bossname">SHADOW KING</div>
+  <div id="bosshptrack"><div id="bosshpfill"></div></div>
+  <div id="bossphasebar">PHASE 1</div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/phaser@3.60.0/dist/phaser.min.js"></script>
+<script>
+'use strict';
+const _ = null;
+
+// ═══════════════════════════════════════════════════════════════════
+// SPRITE DATA — All procedural pixel art
+// ═══════════════════════════════════════════════════════════════════
+
+// Knight (5×9, ps=4) — 8 frames: 0-1 idle, 2-5 run, 6-7 attack
+const KI0=[[_,'#888','#888','#888',_],[_,'#aaa','#ccc','#aaa',_],['#888','#ccc','#ccc','#ccc','#888'],[_,'#4488ff','#4488ff','#4488ff',_],['#2255cc','#4488ff','#4488ff','#4488ff','#2255cc'],['#2255cc','#4488ff','#4488ff','#4488ff','#2255cc'],[_,'#888','#4488ff','#888',_],[_,'#555',_,'#555',_],[_,'#555',_,'#555',_]];
+const KI1=[[_,'#888','#888','#888',_],[_,'#aaa','#ccc','#aaa',_],['#888','#ccc','#ccc','#ccc','#888'],[_,'#4488ff','#4488ff','#4488ff',_],['#2255cc','#4488ff','#4488ff','#4488ff','#2255cc'],['#2255cc','#4488ff','#4488ff','#4488ff','#2255cc'],[_,'#888','#4488ff','#888',_],[_,'#555','#555',_,_],[_,_,'#555','#555',_]];
+const KR0=[[_,'#888','#888','#888',_],[_,'#aaa','#ccc','#aaa',_],['#888','#ccc','#ccc','#ccc','#888'],[_,'#4488ff','#4488ff','#4488ff',_],['#2255cc','#4488ff','#4488ff','#4488ff','#2255cc'],['#2255cc','#4488ff','#4488ff','#4488ff','#2255cc'],[_,'#888','#4488ff','#888',_],['#555','#555',_,_,_],[_,_,_,'#555','#555']];
+const KR1=[[_,'#888','#888','#888',_],[_,'#aaa','#ccc','#aaa',_],['#888','#ccc','#ccc','#ccc','#888'],[_,'#4488ff','#4488ff','#4488ff',_],['#2255cc','#4488ff','#4488ff','#4488ff','#2255cc'],['#2255cc','#4488ff','#4488ff','#4488ff','#2255cc'],[_,'#888','#4488ff','#888',_],[_,'#555',_,'#555',_],[_,_,_,_,_]];
+const KR2=[[_,'#888','#888','#888',_],[_,'#aaa','#ccc','#aaa',_],['#888','#ccc','#ccc','#ccc','#888'],[_,'#4488ff','#4488ff','#4488ff',_],['#2255cc','#4488ff','#4488ff','#4488ff','#2255cc'],['#2255cc','#4488ff','#4488ff','#4488ff','#2255cc'],[_,'#888','#4488ff','#888',_],[_,_,_,'#555','#555'],['#555','#555',_,_,_]];
+const KR3=[[_,'#888','#888','#888',_],[_,'#aaa','#ccc','#aaa',_],['#888','#ccc','#ccc','#ccc','#888'],[_,'#4488ff','#4488ff','#4488ff',_],['#2255cc','#4488ff','#4488ff','#4488ff','#2255cc'],['#2255cc','#4488ff','#4488ff','#4488ff','#2255cc'],[_,'#888','#4488ff','#888',_],[_,'#555',_,'#555',_],[_,_,_,_,_]];
+const KA0=[[_,'#ffdd00','#888','#888',_],[_,'#888','#aaa','#aaa',_],['#ffdd00','#ccc','#ccc','#ccc','#888'],[_,'#4488ff','#4488ff','#4488ff',_],['#2255cc','#4488ff','#4488ff','#4488ff','#2255cc'],['#2255cc','#4488ff','#4488ff','#4488ff','#2255cc'],[_,'#888','#4488ff','#888',_],[_,'#555',_,'#555',_],[_,'#555',_,'#555',_]];
+const KA1=[[_,'#888','#888','#888',_],[_,'#aaa','#ccc','#aaa',_],['#888','#ccc','#ccc','#ccc','#ffdd00'],[_,'#4488ff','#4488ff','#4488ff','#ffdd00'],['#2255cc','#4488ff','#4488ff','#4488ff','#2255cc'],['#2255cc','#4488ff','#4488ff','#4488ff','#2255cc'],[_,'#888','#4488ff','#888',_],['#555','#555',_,'#555',_],[_,'#555',_,'#555',_]];
+
+// Slime (7×7, ps=4) — 7 frames: 0-2 idle, 3-4 chase, 5-6 death
+const G1='#55dd55',G2='#44cc44',G3='#33aa33';
+const SI0=[[_,_,G2,G2,G2,_,_],[_,G2,G1,G1,G1,G2,_],[G2,G1,'#fff',G1,'#fff',G1,G2],[G2,G1,'#222',G1,'#222',G1,G2],[G3,G2,G1,G1,G1,G2,G3],[_,G3,G2,G2,G2,G3,_],[_,_,G3,G3,G3,_,_]];
+const SI1=[[_,_,_,_,_,_,_],[_,G2,G2,G2,G2,G2,_],[G2,G1,G1,G1,G1,G1,G2],[G2,G1,'#fff',G1,'#fff',G1,G2],[G3,G2,'#222',G2,'#222',G2,G3],[G3,G3,G2,G2,G2,G3,G3],[_,G3,G3,G3,G3,G3,_]];
+const SI2=[[_,_,G2,G2,G2,_,_],[_,G2,G1,G1,G1,G2,_],[_,G2,'#fff',G1,'#fff',G2,_],[_,G2,'#222',G1,'#222',G2,_],[G2,G1,G1,G1,G1,G1,G2],[_,G3,G2,G2,G2,G3,_],[_,_,G3,G3,G3,_,_]];
+const SC0=[[_,_,G2,G2,G2,_,_],[_,G2,G1,G1,G1,G2,_],[G2,G1,'#fff',G1,'#fff',G1,G2],[G2,'#222',_,G1,_,'#222',G2],[G3,G2,G1,G1,G1,G2,G3],[_,G3,G2,G2,G2,G3,_],[_,_,G3,G3,G3,_,_]];
+const SC1=[[_,_,_,_,_,_,_],[_,G2,G2,G2,G2,G2,_],[G2,G1,G1,G1,G1,G1,G2],[G2,'#222',_,G1,_,'#222',G2],[G3,G2,G2,G2,G2,G2,G3],[G3,G3,G3,G3,G3,G3,G3],[_,G3,G3,G3,G3,G3,_]];
+const SD0=[[_,_,_,G2,G2,_,_],[_,G2,G2,G1,G1,G2,_],[G2,G1,'#fff',G1,'#fff',G1,_],[G2,G1,'#222',G1,'#222',G1,_],[G3,G3,G2,G2,G2,_,_],[_,G3,G3,G3,_,_,_],[_,_,_,_,_,_,_]];
+const SD1=[[_,_,_,_,_,_,_],[_,_,_,_,_,_,_],[G3,G3,G3,G3,G3,G3,G3],[G3,G2,G2,G2,G2,G2,G3],[_,G3,G3,G3,G3,G3,_],[_,_,_,_,_,_,_],[_,_,_,_,_,_,_]];
+
+// Skeleton (5×9, ps=4) — 4 frames: 0-1 idle, 2-3 attack
+const SK_I0=[[_,'#ccc','#ccc','#ccc',_],[_,'#ddd','#eee','#ddd',_],[_,'#222','#eee','#222',_],[_,'#bbb','#bbb','#bbb',_],[_,'#bbb',_,'#bbb',_],['#999','#bbb','#bbb','#bbb','#999'],[_,'#bbb',_,'#bbb',_],[_,'#aaa',_,'#aaa',_],[_,'#aaa',_,'#aaa',_]];
+const SK_I1=[[_,'#ccc','#ccc','#ccc',_],[_,'#ddd','#eee','#ddd',_],[_,'#222','#eee','#222',_],[_,'#bbb','#bbb','#bbb',_],[_,'#bbb',_,'#bbb',_],['#999','#bbb','#bbb','#bbb','#999'],[_,'#bbb',_,'#bbb',_],[_,'#aaa','#aaa',_,_],[_,_,'#aaa','#aaa',_]];
+const SK_A0=[[_,'#ccc','#ccc','#ccc',_],[_,'#ddd','#eee','#ddd',_],[_,'#222','#eee','#222',_],['#ffaa00','#bbb','#bbb','#bbb',_],[_,'#bbb',_,'#bbb',_],['#999','#bbb','#bbb','#bbb','#999'],[_,'#bbb',_,'#bbb',_],[_,'#aaa',_,'#aaa',_],[_,'#aaa',_,'#aaa',_]];
+const SK_A1=[[_,'#ccc','#ccc','#ccc',_],[_,'#ddd','#eee','#ddd',_],[_,'#222','#eee','#222',_],[_,'#bbb','#bbb','#ffaa00','#ffaa00'],[_,'#bbb',_,'#bbb',_],['#999','#bbb','#bbb','#bbb','#999'],[_,'#bbb',_,'#bbb',_],[_,'#aaa',_,'#aaa',_],[_,'#aaa',_,'#aaa',_]];
+
+// Orc (6×9, ps=4) — 4 frames: 0-1 idle, 2-3 run
+const OR_I0=[[_,'#558833','#558833','#558833',_,_],[_,'#66aa44','#77bb55','#66aa44',_,_],['#558833','#77bb55','#77bb55','#77bb55','#558833',_],[_,'#884422','#884422','#884422',_,_],['#663311','#884422','#884422','#884422','#663311',_],['#663311','#884422','#884422','#884422','#663311',_],[_,'#558833','#884422','#558833',_,_],[_,'#553322',_,'#553322',_,_],[_,'#553322',_,'#553322',_,_]];
+const OR_I1=[[_,'#558833','#558833','#558833',_,_],[_,'#66aa44','#77bb55','#66aa44',_,_],['#558833','#77bb55','#77bb55','#77bb55','#558833',_],[_,'#884422','#884422','#884422',_,_],['#663311','#884422','#884422','#884422','#663311',_],['#663311','#884422','#884422','#884422','#663311',_],[_,'#558833','#884422','#558833',_,_],[_,'#553322','#553322',_,_,_],[_,_,'#553322','#553322',_,_]];
+const OR_R0=[[_,'#558833','#558833','#558833',_,_],[_,'#66aa44','#77bb55','#66aa44',_,_],['#558833','#77bb55','#77bb55','#77bb55','#558833',_],[_,'#884422','#884422','#884422',_,_],['#663311','#884422','#884422','#884422','#663311',_],['#663311','#884422','#884422','#884422','#663311',_],[_,'#558833','#884422','#558833',_,_],['#553322','#553322',_,_,_,_],[_,_,_,'#553322','#553322',_]];
+const OR_R1=[[_,'#558833','#558833','#558833',_,_],[_,'#66aa44','#77bb55','#66aa44',_,_],['#558833','#77bb55','#77bb55','#77bb55','#558833',_],[_,'#884422','#884422','#884422',_,_],['#663311','#884422','#884422','#884422','#663311',_],['#663311','#884422','#884422','#884422','#663311',_],[_,'#558833','#884422','#558833',_,_],[_,_,_,'#553322','#553322',_],['#553322','#553322',_,_,_,_]];
+
+// Ice Witch (5×9, ps=4) — 4 frames: 0-1 idle, 2-3 cast
+const IW_I0=[[_,'#aaccff','#aaccff','#aaccff',_],[_,'#ccddff','#ddeeff','#ccddff',_],['#8899bb','#ddeeff','#ddeeff','#ddeeff','#8899bb'],[_,'#6688aa','#8899bb','#6688aa',_],[_,'#4466aa','#4466aa','#4466aa',_],['#334488','#4466aa','#4466aa','#4466aa','#334488'],[_,'#4466aa',_,'#4466aa',_],[_,'#334488',_,'#334488',_],[_,'#334488',_,'#334488',_]];
+const IW_I1=[[_,'#aaccff','#aaccff','#aaccff',_],[_,'#ccddff','#ddeeff','#ccddff',_],['#8899bb','#ddeeff','#ddeeff','#ddeeff','#8899bb'],[_,'#6688aa','#8899bb','#6688aa',_],[_,'#4466aa','#4466aa','#4466aa',_],['#334488','#4466aa','#4466aa','#4466aa','#334488'],[_,'#4466aa',_,'#4466aa',_],[_,'#334488','#334488',_,_],[_,_,'#334488','#334488',_]];
+const IW_C0=[[_,'#aaccff','#aaccff','#aaccff',_],[_,'#ccddff','#ddeeff','#ccddff',_],['#88ccff','#ddeeff','#ddeeff','#ddeeff','#8899bb'],[_,'#88ccff','#8899bb','#6688aa',_],[_,'#4466aa','#4466aa','#4466aa',_],['#334488','#4466aa','#4466aa','#4466aa','#334488'],[_,'#4466aa',_,'#4466aa',_],[_,'#334488',_,'#334488',_],[_,'#334488',_,'#334488',_]];
+const IW_C1=[[_,'#aaccff','#aaccff','#aaccff',_],[_,'#ccddff','#ddeeff','#ccddff',_],['#aaddff','#ddeeff','#ddeeff','#ddeeff','#aaddff'],[_,'#aaddff','#8899bb','#aaddff',_],[_,'#4466aa','#4466aa','#4466aa',_],['#334488','#4466aa','#4466aa','#4466aa','#334488'],[_,'#4466aa',_,'#4466aa',_],[_,'#334488',_,'#334488',_],[_,'#334488',_,'#334488',_]];
+
+// Boss (9×11, ps=4) — 6 frames: 0-1 idle, 2-3 phase2, 4-5 attack
+const B1='#440044',B2='#660066',B3='#880088',BL='#ff00ff',BE='#ff88ff';
+const BS_I0=[[_,_,B2,B2,B2,B2,B2,_,_],[_,B2,B3,B3,B3,B3,B3,B2,_],[B2,B3,B1,B3,B3,B3,B1,B3,B2],[B2,B3,BL,B3,B3,B3,BL,B3,B2],[B2,B3,B3,B3,B3,B3,B3,B3,B2],[_,B2,B3,B3,B3,B3,B3,B2,_],[_,B2,B3,B3,B3,B3,B3,B2,_],[_,_,B1,B1,B1,B1,B1,_,_],[_,_,B1,_,_,_,B1,_,_],[_,B1,B1,_,_,_,B1,B1,_],[_,B1,_,_,_,_,_,B1,_]];
+const BS_I1=[[_,_,B2,B2,B2,B2,B2,_,_],[_,B2,B3,B3,B3,B3,B3,B2,_],[B2,B3,B1,B3,B3,B3,B1,B3,B2],[B2,B3,BL,B3,B3,B3,BL,B3,B2],[B2,B3,B3,B3,B3,B3,B3,B3,B2],[_,B2,B3,B3,B3,B3,B3,B2,_],[_,B2,B3,B3,B3,B3,B3,B2,_],[_,_,B1,B1,B1,B1,B1,_,_],[_,B1,B1,_,_,_,B1,B1,_],[_,B1,_,_,_,_,_,B1,_],[_,_,_,_,_,_,_,_,_]];
+const BS_P2_0=[[_,BL,B2,B2,B2,B2,B2,BL,_],[BL,B2,B3,BL,B3,BL,B3,B2,BL],[B2,B3,B1,B3,B3,B3,B1,B3,B2],[B2,BL,BL,B3,B3,B3,BL,BL,B2],[B2,B3,B3,B3,B3,B3,B3,B3,B2],[BL,B2,B3,B3,B3,B3,B3,B2,BL],[_,B2,B3,B3,B3,B3,B3,B2,_],[_,_,B1,B1,B1,B1,B1,_,_],[_,_,B1,_,_,_,B1,_,_],[_,B1,B1,_,_,_,B1,B1,_],[_,B1,_,_,_,_,_,B1,_]];
+const BS_P2_1=[[BL,_,B2,B2,B2,B2,B2,_,BL],[_,B2,BL,B3,B3,B3,BL,B2,_],[B2,BL,B1,B3,B3,B3,B1,BL,B2],[B2,B3,BL,BL,B3,BL,BL,B3,B2],[B2,B3,B3,B3,B3,B3,B3,B3,B2],[_,B2,BL,B3,B3,B3,BL,B2,_],[_,B2,B3,B3,B3,B3,B3,B2,_],[_,_,B1,B1,B1,B1,B1,_,_],[_,B1,B1,_,_,_,B1,B1,_],[B1,B1,_,_,_,_,_,B1,B1],[_,_,_,_,_,_,_,_,_]];
+const BS_ATK0=[[_,_,B2,B2,B2,B2,B2,_,_],[_,B2,B3,B3,B3,B3,B3,B2,_],[BL,B3,B1,B3,B3,B3,B1,B3,BL],[B2,B3,BL,B3,B3,B3,BL,B3,B2],[B2,B3,B3,BL,BL,BL,B3,B3,B2],[BL,B2,B3,B3,B3,B3,B3,B2,BL],[_,B2,B3,B3,B3,B3,B3,B2,_],[_,_,B1,B1,B1,B1,B1,_,_],[_,B1,B1,_,_,_,B1,B1,_],[B1,B1,_,_,_,_,_,B1,B1],[_,_,_,_,_,_,_,_,_]];
+const BS_ATK1=[[_,BL,B2,B2,B2,B2,B2,BL,_],[BL,B2,BL,B3,B3,B3,BL,B2,BL],[B2,BL,B1,BL,B3,BL,B1,BL,B2],[B2,B3,BL,B3,BL,B3,BL,B3,B2],[B2,BL,B3,B3,BL,B3,B3,BL,B2],[_,B2,BL,B3,B3,B3,BL,B2,_],[BL,B2,B3,BL,B3,BL,B3,B2,BL],[_,BL,B1,B1,B1,B1,B1,BL,_],[_,B1,B1,_,_,_,B1,B1,_],[B1,B1,_,_,_,_,_,B1,B1],[_,_,_,_,_,_,_,_,_]];
+
+// NPC Merchant (5×9, ps=4) — 2 frames idle
+const NPC_I0=[[_,'#ffcc88','#ffcc88','#ffcc88',_],[_,'#ffddaa','#ffeecc','#ffddaa',_],['#aa7700','#ffeecc','#ffeecc','#ffeecc','#aa7700'],[_,'#cc6600','#cc6600','#cc6600',_],['#aa4400','#cc6600','#cc6600','#cc6600','#aa4400'],['#aa4400','#cc6600','#cc6600','#cc6600','#aa4400'],[_,'#aa7700','#cc6600','#aa7700',_],[_,'#884400',_,'#884400',_],[_,'#884400',_,'#884400',_]];
+const NPC_I1=[[_,'#ffcc88','#ffcc88','#ffcc88',_],[_,'#ffddaa','#ffeecc','#ffddaa',_],['#aa7700','#ffeecc','#ffeecc','#ffeecc','#aa7700'],[_,'#cc6600','#cc6600','#cc6600',_],['#aa4400','#cc6600','#cc6600','#cc6600','#aa4400'],['#aa4400','#cc6600','#cc6600','#cc6600','#aa4400'],[_,'#aa7700','#cc6600','#aa7700',_],[_,'#884400','#884400',_,_],[_,_,'#884400','#884400',_]];
+
+// Static tiles
+const GRASS=[[_,'#2d5a1e','#2d5a1e','#2d5a1e','#336622','#2d5a1e','#2d5a1e','#2d5a1e'],[_,'#336622','#2d5a1e','#2d5a1e','#2d5a1e','#336622','#2d5a1e','#2d5a1e'],[_,'#2d5a1e','#2d5a1e','#2d5a1e','#2d5a1e','#2d5a1e','#336622','#2d5a1e'],[_,'#2d5a1e','#336622','#2d5a1e','#336622','#2d5a1e','#2d5a1e','#2d5a1e'],[_,'#2d5a1e','#2d5a1e','#2d5a1e','#2d5a1e','#336622','#2d5a1e','#336622'],[_,'#336622','#2d5a1e','#336622','#2d5a1e','#2d5a1e','#2d5a1e','#2d5a1e'],[_,'#2d5a1e','#2d5a1e','#2d5a1e','#2d5a1e','#2d5a1e','#2d5a1e','#2d5a1e'],[_,'#2d5a1e','#336622','#2d5a1e','#336622','#2d5a1e','#336622','#2d5a1e']];
+const SNOW=[[_,'#cce8ff','#ddeeff','#cce8ff','#ddeeff','#cce8ff','#ddeeff','#cce8ff'],[_,'#ddeeff','#eef7ff','#ddeeff','#eef7ff','#ddeeff','#eef7ff','#ddeeff'],[_,'#cce8ff','#ddeeff','#eef7ff','#ddeeff','#eef7ff','#ddeeff','#cce8ff'],[_,'#ddeeff','#cce8ff','#ddeeff','#cce8ff','#ddeeff','#cce8ff','#ddeeff'],[_,'#cce8ff','#ddeeff','#cce8ff','#eef7ff','#cce8ff','#ddeeff','#cce8ff'],[_,'#ddeeff','#eef7ff','#ddeeff','#cce8ff','#ddeeff','#eef7ff','#ddeeff'],[_,'#cce8ff','#ddeeff','#eef7ff','#ddeeff','#cce8ff','#ddeeff','#cce8ff'],[_,'#ddeeff','#cce8ff','#ddeeff','#cce8ff','#ddeeff','#cce8ff','#ddeeff']];
+const DUNGEON=[[_,'#222233','#1a1a2a','#222233','#1a1a2a','#222233','#1a1a2a','#222233'],[_,'#1a1a2a','#2a2a3a','#1a1a2a','#2a2a3a','#1a1a2a','#2a2a3a','#1a1a2a'],[_,'#222233','#1a1a2a','#2a2a3a','#1a1a2a','#2a2a3a','#1a1a2a','#222233'],[_,'#1a1a2a','#222233','#1a1a2a','#222233','#1a1a2a','#222233','#1a1a2a'],[_,'#222233','#1a1a2a','#222233','#1a1a2a','#2a2a3a','#1a1a2a','#222233'],[_,'#1a1a2a','#2a2a3a','#1a1a2a','#222233','#1a1a2a','#2a2a3a','#1a1a2a'],[_,'#222233','#1a1a2a','#2a2a3a','#1a1a2a','#222233','#1a1a2a','#222233'],[_,'#1a1a2a','#222233','#1a1a2a','#222233','#1a1a2a','#222233','#1a1a2a']];
+const WATER=[[_,'#1a4f8a','#1a5a99','#1a5a99','#1a4f8a','#1a5a99','#1a5a99','#1a4f8a'],[_,'#1a5a99','#2266aa','#2266aa','#1a5a99','#2266aa','#2266aa','#1a5a99'],[_,'#1a5a99','#2266aa','#3388cc','#2266aa','#1a5a99','#2266aa','#3388cc'],[_,'#1a4f8a','#1a5a99','#2266aa','#1a5a99','#1a4f8a','#1a5a99','#2266aa'],[_,'#1a4f8a','#1a4f8a','#1a5a99','#1a5a99','#1a4f8a','#1a4f8a','#1a5a99'],[_,'#1a5a99','#1a4f8a','#1a4f8a','#1a5a99','#1a5a99','#1a4f8a','#1a4f8a'],[_,'#2266aa','#1a5a99','#1a4f8a','#1a4f8a','#2266aa','#1a5a99','#1a4f8a'],[_,'#1a5a99','#2266aa','#1a5a99','#1a4f8a','#1a5a99','#2266aa','#1a5a99']];
+const TREE=[[_,_,'#228822','#228822','#228822',_,_],[_,'#228822','#33aa33','#33aa33','#33aa33','#228822',_],['#228822','#33aa33','#44cc44','#44cc44','#44cc44','#33aa33','#228822'],['#228822','#33aa33','#44cc44','#44cc44','#44cc44','#33aa33','#228822'],[_,'#228822','#33aa33','#44cc44','#33aa33','#228822',_],[_,_,'#774422','#774422','#774422',_,_],[_,_,'#774422','#774422','#774422',_,_],[_,_,'#995533','#995533','#995533',_,_]];
+const SNOW_TREE=[[_,_,'#aaccdd','#aaccdd','#aaccdd',_,_],[_,'#aaccdd','#bbddee','#bbddee','#bbddee','#aaccdd',_],['#aaccdd','#bbddee','#cceeff','#cceeff','#cceeff','#bbddee','#aaccdd'],['#aaccdd','#bbddee','#cceeff','#cceeff','#cceeff','#bbddee','#aaccdd'],[_,'#aaccdd','#bbddee','#cceeff','#bbddee','#aaccdd',_],[_,_,'#664422','#664422','#664422',_,_],[_,_,'#664422','#664422','#664422',_,_],[_,_,'#885533','#885533','#885533',_,_]];
+const DUNGEON_PILLAR=[[_,'#555566','#555566','#555566',_],[_,'#666677','#777788','#666677',_],['#555566','#777788','#888899','#777788','#555566'],['#555566','#777788','#888899','#777788','#555566'],['#555566','#777788','#888899','#777788','#555566'],['#555566','#777788','#888899','#777788','#555566'],[_,'#555566','#666677','#555566',_],[_,'#444455','#555566','#444455',_]];
+const POTION=[[_,_,'#888',_,_],[_,'#888','#888','#888',_],[_,'#ff4444','#ff6666','#ff4444',_],['#cc2222','#ff4444','#ff6666','#ff4444','#cc2222'],['#cc2222','#ff4444','#ff6666','#ff4444','#cc2222'],[_,'#cc2222','#ff4444','#cc2222',_],[_,_,'#aa1111',_,_]];
+const CHEST=[[_,'#886633','#886633','#886633','#886633',_],[_,'#aa8844','#aa8844','#aa8844','#aa8844',_],['#886633','#aa8844','#ffdd00','#ffdd00','#aa8844','#886633'],['#886633','#aa8844','#aa8844','#aa8844','#aa8844','#886633'],['#886633','#aa8844','#aa8844','#aa8844','#aa8844','#886633'],[_,'#886633','#886633','#886633','#886633',_]];
+const PORTAL=[[_,_,'#8800ff','#8800ff',_,_],[_,'#8800ff','#aa44ff','#aa44ff','#8800ff',_],['#8800ff','#aa44ff','#cc88ff','#cc88ff','#aa44ff','#8800ff'],['#8800ff','#aa44ff','#cc88ff','#cc88ff','#aa44ff','#8800ff'],[_,'#8800ff','#aa44ff','#aa44ff','#8800ff',_],[_,_,'#8800ff','#8800ff',_,_]];
+const SWORD_ICON=[[_,'#ffdd00',_],[_,'#ffdd00',_],['#aaa','#ffdd00','#aaa'],[_,'#ffdd00',_],[_,'#aaa',_]];
+const SHIELD_ICON=[[_,'#4488ff','#4488ff',_],[_,'#4488ff','#4488ff',_],['#4488ff','#6699ff','#6699ff','#4488ff'],[_,'#4488ff','#4488ff',_],[_,_,'#4488ff',_]];
+const RING_ICON=[[_,'#ff8800','#ff8800',_],[_,'#ffaa44','_','#ff8800'],[_,'#ffaa44','_','#ff8800'],[_,'#ff8800','#ff8800',_]];
+const KEY_ICON=[[_,'#ffd700','#ffd700',_,'_'],[_,'#ffd700',_,'_','_'],['#ffd700','#ffd700',_,'_','#ffd700'],['#ffd700',_,'_','#ffd700','_'],[_,'#ffd700',_,'_','_']];
+
+// ═══════════════════════════════════════════════════════════════════
+// SPRITE BUILD HELPERS
+// ═══════════════════════════════════════════════════════════════════
+function buildSheet(scene, key, matrices, ps) {
+  const rows=matrices[0].length, cols=matrices[0][0].length;
+  const fw=cols*ps, fh=rows*ps;
+  const tex=scene.textures.createCanvas(key, fw*matrices.length, fh);
+  const ctx=tex.getContext();
+  matrices.forEach((mat,fi)=>{
+    mat.forEach((row,ry)=>row.forEach((c,cx)=>{
+      if(!c||c==='_') return;
+      ctx.fillStyle=c; ctx.fillRect(fi*fw+cx*ps, ry*ps, ps, ps);
+    }));
+    tex.add(fi,0,fi*fw,0,fw,fh);
+  });
+  tex.refresh();
+}
+function buildStatic(scene, key, mat, ps) {
+  const rows=mat.length, cols=mat[0].length;
+  const tex=scene.textures.createCanvas(key,cols*ps,rows*ps);
+  const ctx=tex.getContext();
+  mat.forEach((row,ry)=>row.forEach((c,cx)=>{
+    if(!c||c==='_') return;
+    ctx.fillStyle=c; ctx.fillRect(cx*ps,ry*ps,ps,ps);
+  }));
+  tex.add(0,0,0,0,cols*ps,rows*ps);
+  tex.refresh();
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// GAME DATA DEFINITIONS
+// ═══════════════════════════════════════════════════════════════════
+const ITEMS = {
+  potion:  { name:'Health Potion', icon:'potion', hp:30,  price:20,  desc:'+30 HP' },
+  sword2:  { name:'Iron Sword',    icon:'sword',  atk:5,  price:80,  desc:'+5 ATK', slot:'weapon' },
+  sword3:  { name:'Magic Sword',   icon:'sword',  atk:12, price:180, desc:'+12 ATK', slot:'weapon' },
+  shield1: { name:'Wooden Shield', icon:'shield', def:3,  price:60,  desc:'+3 DEF', slot:'armor' },
+  shield2: { name:'Iron Shield',   icon:'shield', def:7,  price:150, desc:'+7 DEF', slot:'armor' },
+  ring1:   { name:'Power Ring',    icon:'ring',   atk:3,  price:100, desc:'+3 ATK', slot:'ring' },
+  key:     { name:'Dungeon Key',   icon:'key',    price:0, desc:'Opens dungeon', unique:true },
+};
+
+const SKILL_TREE_DATA = [
+  { id:'power',   name:'POWER',    maxLv:3, desc:'+8 ATK/lv',  requires:null },
+  { id:'vitality',name:'VITALITY', maxLv:3, desc:'+15 HP/lv',  requires:null },
+  { id:'speed',   name:'SPEED',    maxLv:2, desc:'+10 SPD/lv', requires:null },
+  { id:'fireball',name:'FIREBALL', maxLv:3, desc:'CD-0.5s/lv', requires:'power' },
+  { id:'thunder', name:'THUNDER',  maxLv:2, desc:'AoE dmg/lv', requires:'power' },
+  { id:'barrier', name:'BARRIER',  maxLv:2, desc:'+1s dur/lv', requires:'vitality' },
+  { id:'combo',   name:'COMBO',    maxLv:3, desc:'+1 combo/lv',requires:'speed' },
+  { id:'mp_regen',name:'MP REGEN', maxLv:2, desc:'+2 MP/s/lv', requires:'vitality' },
+  { id:'dash',    name:'DASH',     maxLv:1, desc:'Dash strike', requires:'speed' },
+];
+
+const NPC_DIALOGS = {
+  merchant: {
+    name:'MERCHANT',
+    greeting:'Welcome, brave warrior! I have wares for sale.',
+    opts:[
+      { text:'Open shop', action:'shop' },
+      { text:'Any quests?', action:'quest_merchant' },
+      { text:'Goodbye', action:'close' },
+    ]
+  },
+  guard: {
+    name:'GUARD',
+    greeting:'The dungeon lies to the east. You will need a key. Watch out for the Shadow King!',
+    opts:[
+      { text:'Tell me more about the boss', action:'guard_boss' },
+      { text:'Goodbye', action:'close' },
+    ]
+  },
+  elder: {
+    name:'VILLAGE ELDER',
+    greeting:'Our village is plagued by monsters. Defeat the Shadow King in the dungeon and we will reward you greatly.',
+    opts:[
+      { text:'I will defeat the boss!', action:'accept_main_quest' },
+      { text:'I need more time', action:'close' },
+    ]
+  },
+};
+
+const MAP_DEFS = {
+  forest: {
+    name:'FOREST', bg:'#1a3a1a', tile:'grass', border:'water',
+    trees:[[2,2],[4,2],[7,2],[10,2],[14,2],[18,2],[21,2],[2,4],[22,4],[2,8],[22,8],[2,12],[22,12],[2,15],[5,15],[9,15],[13,15],[17,15],[21,15],[6,6],[11,4],[16,6],[8,10],[15,10],[19,7],[5,11],[12,13]],
+    enemies:[{type:'slime',count:5},{type:'orc',count:2}],
+    npcs:[{id:'elder',x:12,y:9},{id:'merchant',x:14,y:9},{id:'guard',x:16,y:9}],
+    portals:[{to:'snow',x:22,y:9,label:'SNOW'},{to:'dungeon',x:12,y:1,label:'DUNGEON',needKey:true}],
+    music:'forest'
+  },
+  snow: {
+    name:'SNOW FIELDS', bg:'#c8dde8', tile:'snow', border:'water',
+    trees:[[2,2],[5,2],[9,2],[15,2],[20,2],[2,5],[22,5],[2,10],[22,10],[2,14],[22,14],[4,7],[8,12],[16,7],[18,12],[11,6],[13,14]],
+    enemies:[{type:'skeleton',count:4},{type:'witch',count:3}],
+    npcs:[],
+    portals:[{to:'forest',x:1,y:9,label:'FOREST'}],
+    music:'snow'
+  },
+  dungeon: {
+    name:'SHADOW DUNGEON', bg:'#0a0a14', tile:'dungeon', border:'dungeon',
+    trees:[[3,3],[5,3],[9,3],[13,3],[17,3],[21,3],[3,7],[21,7],[3,11],[21,11],[3,15],[21,15],[7,7],[17,7],[7,11],[17,11],[12,6],[12,12]],
+    enemies:[{type:'skeleton',count:4},{type:'witch',count:3},{type:'orc',count:2}],
+    npcs:[],
+    portals:[{to:'forest',x:12,y:16,label:'EXIT'}],
+    boss:{x:12,y:3},
+    music:'dungeon'
+  }
+};
+
+const SHOP_ITEMS = ['potion','sword2','sword3','shield1','shield2','ring1','key'];
+
+// ═══════════════════════════════════════════════════════════════════
+// GLOBAL STATE (persists across scenes)
+// ═══════════════════════════════════════════════════════════════════
+const GS = {
+  hp:100, maxHp:100, mp:60, maxMp:60,
+  atk:10, def:0, spd:110,
+  xp:0, level:1, kills:0, gold:0, skillPoints:0,
+  inventory:[], equipped:{ weapon:null, armor:null, ring:null },
+  skills:{ power:0, vitality:0, speed:0, fireball:0, thunder:0, barrier:0, combo:0, mp_regen:0, dash:0 },
+  skillCooldowns:{ fire:0, thunder:0, barrier:0 },
+  barrierActive:false, barrierTimer:0,
+  combo:0, comboTimer:0, lastHitTime:0,
+  currentMap:'forest',
+  questLog:{ mainQuest:'none' },
+  bossDefeated:false,
+  hasKey:false,
+  mpRegenAccum:0,
+};
+
+function calcStats() {
+  GS.atk = 10 + GS.skills.power*8;
+  GS.def = 0;
+  GS.spd = 110 + GS.skills.speed*10;
+  GS.maxMp = 60 + GS.skills.mp_regen*10;
+  if(GS.equipped.weapon) { const it=ITEMS[GS.equipped.weapon]; GS.atk+=it.atk||0; }
+  if(GS.equipped.armor)  { const it=ITEMS[GS.equipped.armor];  GS.def+=it.def||0; }
+  if(GS.equipped.ring)   { const it=ITEMS[GS.equipped.ring];   GS.atk+=(it.atk||0); GS.def+=(it.def||0); }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// MAIN GAME SCENE
+// ═══════════════════════════════════════════════════════════════════
+class GameScene extends Phaser.Scene {
+  constructor(){ super('Game'); }
+
+  init(data){ if(data?.map) GS.currentMap = data.map; }
+
+  create(){
+    const W=this.scale.width, H=this.scale.height;
+    calcStats();
+    this.mapDef = MAP_DEFS[GS.currentMap];
+    const wW=32*24, wH=24*24;
+
+    this._buildTextures();
+    this._buildAnimations();
+    this._buildMap(wW, wH);
+    this._spawnPlayer(wW, wH);
+    this._spawnEnemies(wW, wH);
+    this._spawnNPCs();
+    this._spawnPortals();
+    this._spawnChests(wW, wH);
+    this._spawnPotions(wW, wH);
+    if(this.mapDef.boss && !GS.bossDefeated) this._spawnBoss(this.mapDef.boss);
+
+    this.physics.world.setBounds(24,24,wW-48,wH-48);
+    this.physics.add.collider(this.player, this.obstacles);
+    this.physics.add.collider(this.enemies, this.obstacles);
+    this.physics.add.collider(this.enemies, this.enemies);
+    this.physics.add.overlap(this.player, this.enemies, this._onTouchEnemy, null, this);
+    this.physics.add.overlap(this.player, this.potionGroup, this._pickPotion, null, this);
+    this.physics.add.overlap(this.player, this.chestGroup, this._openChest, null, this);
+    this.physics.add.overlap(this.player, this.portalGroup, this._touchPortal, null, this);
+    // NPCs: proximity only, no auto-overlap — player taps TALK button
+
+    this.cameras.main.setBounds(0,0,wW,wH);
+    this.cameras.main.startFollow(this.player,true,0.1,0.1);
+    this.cameras.main.setZoom(Math.min(W/200,H/220,2.2));
+
+    this._setupKeys();
+    this._setupJoystick(H);
+    this._setupProjectiles();
+    this._setupParticleTimers();
+    this._setupUI();
+
+    this.updateHUD();
+    this.showMsg(`${this.mapDef.name}`, 1800);
+    document.getElementById('zone').textContent = this.mapDef.name;
+
+    // Close overlays on scene start
+    ['inv','skilltree','dialog','shop'].forEach(id=>{ document.getElementById(id).style.display='none'; });
+    document.getElementById('bossbar').style.display='none';
+
+    if(this.mapDef.boss && !GS.bossDefeated){
+      setTimeout(()=>{ document.getElementById('bossbar').style.display='flex'; },2000);
+    }
+  }
+
+  _buildTextures(){
+    const S=(key,mats,ps)=>{ if(!this.textures.exists(key)) buildSheet(this,key,mats,ps); };
+    const T=(key,mat,ps)=>{  if(!this.textures.exists(key)) buildStatic(this,key,mat,ps); };
+    S('knight',[KI0,KI1,KR0,KR1,KR2,KR3,KA0,KA1],4);
+    S('slime', [SI0,SI1,SI2,SC0,SC1,SD0,SD1],4);
+    S('skeleton',[SK_I0,SK_I1,SK_A0,SK_A1],4);
+    S('orc',   [OR_I0,OR_I1,OR_R0,OR_R1],4);
+    S('witch', [IW_I0,IW_I1,IW_C0,IW_C1],4);
+    S('boss',  [BS_I0,BS_I1,BS_P2_0,BS_P2_1,BS_ATK0,BS_ATK1],4);
+    S('npc_merchant',[NPC_I0,NPC_I1],4);
+    T('tree',TREE,4); T('snow_tree',SNOW_TREE,4); T('pillar',DUNGEON_PILLAR,4);
+    T('grass_t',GRASS,3); T('snow_t',SNOW,3); T('dungeon_t',DUNGEON,3); T('water_t',WATER,3);
+    T('potion',POTION,3); T('chest',CHEST,4); T('portal',PORTAL,4);
+    T('sword',SWORD_ICON,6); T('shield',SHIELD_ICON,6); T('ring',RING_ICON,6); T('key',KEY_ICON,6);
+  }
+
+  _buildAnimations(){
+    const A=this.anims;
+    if(!A.exists('k_idle'))   A.create({key:'k_idle',   frames:A.generateFrameNumbers('knight',{start:0,end:1}),frameRate:3,  repeat:-1});
+    if(!A.exists('k_run'))    A.create({key:'k_run',    frames:A.generateFrameNumbers('knight',{start:2,end:5}),frameRate:10, repeat:-1});
+    if(!A.exists('k_attack')) A.create({key:'k_attack', frames:A.generateFrameNumbers('knight',{start:6,end:7}),frameRate:14, repeat:0});
+    if(!A.exists('s_idle'))   A.create({key:'s_idle',   frames:A.generateFrameNumbers('slime', {start:0,end:2}),frameRate:4,  repeat:-1});
+    if(!A.exists('s_chase'))  A.create({key:'s_chase',  frames:A.generateFrameNumbers('slime', {start:3,end:4}),frameRate:8,  repeat:-1});
+    if(!A.exists('s_death'))  A.create({key:'s_death',  frames:A.generateFrameNumbers('slime', {start:5,end:6}),frameRate:6,  repeat:0});
+    if(!A.exists('sk_idle'))  A.create({key:'sk_idle',  frames:A.generateFrameNumbers('skeleton',{start:0,end:1}),frameRate:3,repeat:-1});
+    if(!A.exists('sk_atk'))   A.create({key:'sk_atk',   frames:A.generateFrameNumbers('skeleton',{start:2,end:3}),frameRate:10,repeat:0});
+    if(!A.exists('or_idle'))  A.create({key:'or_idle',  frames:A.generateFrameNumbers('orc',  {start:0,end:1}),frameRate:3,  repeat:-1});
+    if(!A.exists('or_run'))   A.create({key:'or_run',   frames:A.generateFrameNumbers('orc',  {start:2,end:3}),frameRate:8,  repeat:-1});
+    if(!A.exists('wt_idle'))  A.create({key:'wt_idle',  frames:A.generateFrameNumbers('witch',{start:0,end:1}),frameRate:3,  repeat:-1});
+    if(!A.exists('wt_cast'))  A.create({key:'wt_cast',  frames:A.generateFrameNumbers('witch',{start:2,end:3}),frameRate:8,  repeat:-1});
+    if(!A.exists('bs_idle'))  A.create({key:'bs_idle',  frames:A.generateFrameNumbers('boss', {start:0,end:1}),frameRate:2,  repeat:-1});
+    if(!A.exists('bs_p2'))    A.create({key:'bs_p2',    frames:A.generateFrameNumbers('boss', {start:2,end:3}),frameRate:4,  repeat:-1});
+    if(!A.exists('bs_atk'))   A.create({key:'bs_atk',   frames:A.generateFrameNumbers('boss', {start:4,end:5}),frameRate:10, repeat:0});
+    if(!A.exists('npc_idle')) A.create({key:'npc_idle', frames:A.generateFrameNumbers('npc_merchant',{start:0,end:1}),frameRate:2,repeat:-1});
+  }
+
+  _buildMap(wW, wH){
+    const TILE=24, MW=32, MH=24;
+    const mapDef=this.mapDef;
+    const tileKey = mapDef.tile+'_t';
+    const borderKey = mapDef.border==='water'?'water_t':(mapDef.tile+'_t');
+    const obstKey = mapDef.tile==='dungeon'?'pillar':(mapDef.tile==='snow'?'snow_tree':'tree');
+
+    for(let y=0;y<MH;y++) for(let x=0;x<MW;x++){
+      const border=x===0||y===0||x===MW-1||y===MH-1;
+      this.add.image(x*TILE+TILE/2,y*TILE+TILE/2, border?borderKey:tileKey).setDisplaySize(TILE,TILE);
+    }
+
+    // Animated portal glow on water border for dungeon
+    if(GS.currentMap==='dungeon'){
+      this.time.addEvent({delay:400,loop:true,callback:()=>{
+        // flickering torches via tint on border tiles handled via ambient
+      }});
+    }
+
+    this.obstacles=this.physics.add.staticGroup();
+    (mapDef.trees||[]).forEach(([tx,ty])=>{
+      const o=this.obstacles.create(tx*TILE+TILE/2,ty*TILE+TILE/2,obstKey);
+      o.setDisplaySize(28,mapDef.tile==='dungeon'?32:32); o.refreshBody();
+    });
+  }
+
+  _spawnPlayer(wW, wH){
+    const TILE=24;
+    let sx=wW/2, sy=wH/2;
+    // Place near exit portal when returning
+    const portals=this.mapDef.portals||[];
+    this.player=this.physics.add.sprite(sx,sy,'knight',0);
+    this.player.setDisplaySize(20,36).setCollideWorldBounds(true).setDepth(5);
+    this.player.hp=GS.hp; this.player.maxHp=GS.maxHp;
+    this.player.attacking=false; this.player.barrierGfx=null;
+    this.player.play('k_idle');
+
+    // Barrier visual
+    this.barrierGfx=this.add.graphics().setDepth(8);
+  }
+
+  _spawnEnemies(wW, wH){
+    const TILE=24;
+    this.enemies=this.physics.add.group();
+    const px=wW/2, py=wH/2;
+    (this.mapDef.enemies||[]).forEach(({type,count})=>{
+      for(let i=0;i<count;i++){
+        let ex,ey,tries=0;
+        do{ ex=Phaser.Math.Between(TILE*2,wW-TILE*2); ey=Phaser.Math.Between(TILE*2,wH-TILE*2); tries++; }
+        while(Phaser.Math.Distance.Between(ex,ey,px,py)<160&&tries<20);
+        this._createEnemy(type,ex,ey);
+      }
+    });
+  }
+
+  _createEnemy(type,x,y){
+    const configs={
+      slime:    {tex:'slime',   w:28,h:28, hp:30, spd:[35,60], atk:8,  xp:10, gold:[2,6],  idleAnim:'s_idle',   chaseAnim:'s_chase',  deathAnim:'s_death',  ranged:false},
+      skeleton: {tex:'skeleton',w:20,h:36, hp:50, spd:[40,65], atk:12, xp:18, gold:[5,12], idleAnim:'sk_idle',  chaseAnim:'sk_idle',  deathAnim:null,       ranged:false},
+      orc:      {tex:'orc',     w:24,h:36, hp:80, spd:[45,55], atk:18, xp:25, gold:[8,18], idleAnim:'or_idle',  chaseAnim:'or_run',   deathAnim:null,       ranged:false},
+      witch:    {tex:'witch',   w:20,h:36, hp:40, spd:[30,45], atk:15, xp:22, gold:[6,14], idleAnim:'wt_idle',  chaseAnim:'wt_cast',  deathAnim:null,       ranged:true,  projColor:0x44aaff},
+    };
+    const cfg=configs[type]||configs.slime;
+    const e=this.enemies.create(x,y,cfg.tex,0);
+    e.setDisplaySize(cfg.w,cfg.h).setDepth(4);
+    e.eType=type; e.cfg=cfg;
+    e.hp=cfg.hp+(GS.level-1)*5; e.maxHp=e.hp;
+    e.speed=Phaser.Math.Between(cfg.spd[0],cfg.spd[1]);
+    e.atk=cfg.atk+(GS.level-1)*2;
+    e.aiState='idle'; e.stateTimer=0; e.idleVx=0; e.idleVy=0;
+    e.shootTimer=0;
+    e.hpBg=this.add.graphics().setDepth(6);
+    e.hpFg=this.add.graphics().setDepth(7);
+    e.play(cfg.idleAnim);
+    this._drawEnemyHP(e);
+    return e;
+  }
+
+  _spawnBoss(bossPos){
+    const TILE=24;
+    this.boss=this.physics.add.sprite(bossPos.x*TILE,bossPos.y*TILE,'boss',0);
+    this.boss.setDisplaySize(48,52).setDepth(6).setCollideWorldBounds(true);
+    this.boss.hp=600; this.boss.maxHp=600;
+    this.boss.phase=1; this.boss.atk=25;
+    this.boss.shootTimer=0; this.boss.stunTimer=0;
+    this.boss.hpBg=this.add.graphics().setDepth(7);
+    this.boss.hpFg=this.add.graphics().setDepth(8);
+    this.boss.play('bs_idle');
+    this.physics.add.overlap(this.player, this.boss, this._onTouchBoss, null, this);
+    this._drawBossHP();
+  }
+
+  _spawnNPCs(){
+    this.npcGroup=this.physics.add.staticGroup();
+    const TILE=24;
+    (this.mapDef.npcs||[]).forEach(({id,x,y})=>{
+      const texMap={merchant:'npc_merchant'};
+      const tex=texMap[id]||'npc_merchant';
+      const npc=this.npcGroup.create(x*TILE,y*TILE,tex,0);
+      npc.setDisplaySize(20,36).setDepth(4);
+      npc.npcId=id;
+      npc.play('npc_idle');
+      npc.refreshBody();
+      // Label
+      this.add.text(x*TILE,y*TILE-24,id.toUpperCase(),{fontFamily:'monospace',fontSize:'7px',color:'#ffd700',stroke:'#000',strokeThickness:2}).setOrigin(0.5).setDepth(10);
+    });
+  }
+
+  _spawnPortals(){
+    this.portalGroup=this.physics.add.staticGroup();
+    const TILE=24;
+    (this.mapDef.portals||[]).forEach(p=>{
+      const portal=this.portalGroup.create(p.x*TILE,p.y*TILE,'portal');
+      portal.setDisplaySize(24,24).setDepth(3);
+      portal.portalData=p;
+      portal.refreshBody();
+      // Pulsing tween
+      this.tweens.add({targets:portal,scaleX:1.15,scaleY:1.15,duration:700,yoyo:true,repeat:-1});
+      this.add.text(p.x*TILE,p.y*TILE-18,p.label,{fontFamily:'monospace',fontSize:'7px',color:'#cc88ff',stroke:'#000',strokeThickness:2}).setOrigin(0.5).setDepth(10);
+    });
+  }
+
+  _spawnChests(wW,wH){
+    this.chestGroup=this.physics.add.staticGroup();
+    const positions=[[5,5],[18,5],[5,17],[18,17],[11,11]];
+    const TILE=24;
+    positions.forEach(([cx,cy])=>{
+      const c=this.chestGroup.create(cx*TILE,cy*TILE,'chest');
+      c.setDisplaySize(24,20).setDepth(3);
+      c.opened=false; c.refreshBody();
+    });
+  }
+
+  _spawnPotions(wW,wH){
+    this.potionGroup=this.physics.add.staticGroup();
+    const TILE=24;
+    for(let i=0;i<4;i++){
+      const px=Phaser.Math.Between(TILE*2,wW-TILE*2), py=Phaser.Math.Between(TILE*2,wH-TILE*2);
+      const p=this.potionGroup.create(px,py,'potion');
+      p.setDisplaySize(14,20).setDepth(3); p.refreshBody();
+    }
+    this._potionRespawnTimer=this.time.addEvent({delay:20000,loop:true,callback:()=>{
+      if(this.potionGroup.getLength()<4 && this.scene.isActive()){
+        const px=Phaser.Math.Between(TILE*2,wW-TILE*2), py=Phaser.Math.Between(TILE*2,wH-TILE*2);
+        const p=this.potionGroup.create(px,py,'potion'); p.setDisplaySize(14,20).setDepth(3); p.refreshBody();
+      }
+    }});
+  }
+
+  _setupProjectiles(){
+    this.projGroup=this.add.group();  // Player projectiles
+    this.enemyProjGroup=this.add.group(); // Enemy projectiles
+    this.physics.add.overlap(this.enemies, {getChildren:()=>this.projGroup.getChildren()}, (enemy,proj)=>{
+      if(proj.active){ proj.destroy(); this._hitEnemy(enemy, proj.dmg||15, false, proj); }
+    });
+    this.physics.add.overlap(this.player, {getChildren:()=>this.enemyProjGroup.getChildren()}, (player,proj)=>{
+      if(proj.active&&GS.barrierActive){ proj.destroy(); this.dmgTxt(player.x,player.y-20,'BLOCKED!','#4af'); return; }
+      if(proj.active&&player.invincible>0){ proj.destroy(); return; }
+      if(proj.active){ proj.destroy(); this._damagePlayer(proj.dmg||10); }
+    });
+  }
+
+  _setupKeys(){
+    this.keys=this.input.keyboard.addKeys({
+      up:Phaser.Input.Keyboard.KeyCodes.W, dn:Phaser.Input.Keyboard.KeyCodes.S,
+      lt:Phaser.Input.Keyboard.KeyCodes.A, rt:Phaser.Input.Keyboard.KeyCodes.D,
+      u2:Phaser.Input.Keyboard.KeyCodes.UP, d2:Phaser.Input.Keyboard.KeyCodes.DOWN,
+      l2:Phaser.Input.Keyboard.KeyCodes.LEFT, r2:Phaser.Input.Keyboard.KeyCodes.RIGHT,
+      fire:Phaser.Input.Keyboard.KeyCodes.Q, thunder:Phaser.Input.Keyboard.KeyCodes.E,
+      barrier:Phaser.Input.Keyboard.KeyCodes.R,
+      inv:Phaser.Input.Keyboard.KeyCodes.I, skill:Phaser.Input.Keyboard.KeyCodes.K,
+    });
+    this.input.keyboard.on('keydown-I', ()=>this.toggleInv());
+    this.input.keyboard.on('keydown-K', ()=>this.toggleSkillTree());
+    this.input.keyboard.on('keydown-Q', ()=>this.castFireball());
+    this.input.keyboard.on('keydown-E', ()=>this.castThunder());
+    this.input.keyboard.on('keydown-R', ()=>this.castBarrier());
+  }
+
+  _setupJoystick(H){
+    this.joy={active:false,id:null,dx:0,dy:0};
+    this.joyBase={x:70,y:H-90};
+    this.joyG=this.add.graphics().setDepth(100).setScrollFactor(0);
+    this.joyK=this.add.graphics().setDepth(101).setScrollFactor(0);
+    this.drawJoy(0,0);
+    // Skill buttons on right side
+    this.skillBtns=[];
+    const bDefs=[{sk:'fire',x:H-90,color:0xff4400},{sk:'thunder',x:H-90,color:0xffdd00},{sk:'barrier',x:H-90,color:0x4488ff}];
+
+    this.input.on('pointerdown',p=>{
+      if(!this.joy.active&&p.x<this.scale.width*0.5&&!this._uiOpen()){
+        this.joy={active:true,id:p.id,dx:0,dy:0};
+        this.joyBase={x:p.x,y:p.y};
+        this.drawJoy(0,0);
+      }
+    });
+    this.input.on('pointermove',p=>{
+      if(this.joy.active&&p.id===this.joy.id){
+        let dx=p.x-this.joyBase.x,dy=p.y-this.joyBase.y;
+        const d=Math.sqrt(dx*dx+dy*dy);
+        if(d>44){dx=dx/d*44;dy=dy/d*44;}
+        this.joy.dx=dx; this.joy.dy=dy; this.drawJoy(dx,dy);
+      }
+    });
+    this.input.on('pointerup',p=>{
+      if(p.id===this.joy.id){this.joy={active:false,id:null,dx:0,dy:0};this.drawJoy(0,0);}
+    });
+  }
+
+  _setupParticleTimers(){
+    this.time.addEvent({delay:600,loop:true,callbackScope:this,callback:()=>{
+      if(!this.player||!this.scene.isActive()) return;
+      const particleColor = GS.currentMap==='dungeon'?0x6622aa:(GS.currentMap==='snow'?0xaaddff:0x88ff88);
+      const x=this.player.x+Phaser.Math.Between(-120,120), y=this.player.y+Phaser.Math.Between(-90,90);
+      const g=this.add.graphics().setDepth(2);
+      g.fillStyle(particleColor,0.35); g.fillCircle(x,y,Phaser.Math.Between(1,3));
+      this.tweens.add({targets:g,y:y-25,alpha:0,duration:Phaser.Math.Between(1200,2200),onComplete:()=>g.destroy()});
+    }});
+    this.time.addEvent({delay:8000,loop:true,callback:()=>{
+      if(this.enemies.getLength()<8&&this.scene.isActive()) this._spawnEnemyWave();
+    }});
+  }
+
+  _setupUI(){
+    document.getElementById('inv-close').onclick=()=>this.toggleInv();
+    document.getElementById('skilltree-close').onclick=()=>this.toggleSkillTree();
+    document.getElementById('shop-close').onclick=()=>{ document.getElementById('shop').style.display='none'; };
+    // Wire skill buttons globally so HTML ontouchstart can reach them
+    window._castSkill=(idx)=>{
+      if(idx===0) this.castFireball();
+      else if(idx===1) this.castThunder();
+      else if(idx===2) this.castBarrier();
+    };
+    // Wire NPC talk globally
+    window._talkNPC=()=>{
+      if(this._nearbyNPC) this.openDialog(this._nearbyNPC);
+    };
+    this._nearbyNPC=null;
+    document.getElementById('talkbtn').style.display='none';
+    this.renderSkillTree();
+    this.renderInventory();
+  }
+
+  _uiOpen(){ return ['inv','skilltree','dialog','shop'].some(id=>document.getElementById(id).style.display!=='none'); }
+
+  // ── Drawing helpers ─────────────────────────────────────────────
+  drawJoy(dx,dy){
+    const b=this.joyBase;
+    this.joyG.clear(); this.joyG.fillStyle(0xffffff,0.07); this.joyG.fillCircle(b.x,b.y,44);
+    this.joyG.lineStyle(2,0xffffff,0.25); this.joyG.strokeCircle(b.x,b.y,44);
+    this.joyK.clear(); this.joyK.fillStyle(0xffffff,0.25); this.joyK.fillCircle(b.x+dx,b.y+dy,22);
+    this.joyK.lineStyle(2,0xffffff,0.45); this.joyK.strokeCircle(b.x+dx,b.y+dy,22);
+  }
+
+  _drawEnemyHP(e){
+    if(!e.hpBg||!e.hpFg) return;
+    const bw=24,bh=3,bx=e.x-bw/2,by=e.y-18;
+    e.hpBg.clear(); e.hpBg.fillStyle(0x440000); e.hpBg.fillRect(bx,by,bw,bh);
+    e.hpFg.clear(); const pct=e.hp/e.maxHp;
+    e.hpFg.fillStyle(pct>.5?0x22cc22:pct>.25?0xcccc00:0xcc2222);
+    e.hpFg.fillRect(bx,by,bw*pct,bh);
+  }
+
+  _drawBossHP(){
+    if(!this.boss||!this.boss.hpBg) return;
+    const pct=Math.max(0,this.boss.hp/this.boss.maxHp);
+    document.getElementById('bosshpfill').style.width=(pct*100)+'%';
+    document.getElementById('bossphasebar').textContent='PHASE '+(this.boss.hp<300?'2':'1');
+  }
+
+  dmgTxt(x,y,text,color='#ffdd00'){
+    const t=this.add.text(x,y,text,{fontFamily:'monospace',fontSize:'11px',color,stroke:'#000',strokeThickness:3}).setDepth(20).setOrigin(0.5);
+    this.tweens.add({targets:t,y:y-30,alpha:0,duration:950,onComplete:()=>t.destroy()});
+  }
+
+  updateHUD(){
+    const p=GS;
+    document.getElementById('hpfill').style.width=Math.max(0,p.hp/p.maxHp*100)+'%';
+    document.getElementById('mpfill').style.width=Math.max(0,p.mp/p.maxMp*100)+'%';
+    document.getElementById('xpfill').style.width=Math.min(100,(p.xp/(p.level*60))*100)+'%';
+    document.getElementById('hpnum').textContent=p.hp+'/'+p.maxHp;
+    document.getElementById('lvl').textContent='LV '+p.level;
+    document.getElementById('gold').textContent='★ '+p.gold;
+    document.getElementById('kills').textContent='☠ '+p.kills;
+    // Update skill cooldown bars
+    const maxCds={fire:3,thunder:5,barrier:8};
+    ['fire','thunder','barrier'].forEach((sk,i)=>{
+      const cd=GS.skillCooldowns[sk]||0;
+      const pct=cd>0?(cd/maxCds[sk]*100):0;
+      document.getElementById('sk'+i+'cd').style.width=pct+'%';
+      document.getElementById('sk'+i).className='skillslot '+(cd<=0?'ready':'oncd');
+    });
+  }
+
+  showMsg(txt,dur=2200){
+    const el=document.getElementById('msg'); el.textContent=txt; el.style.display='block';
+    clearTimeout(this._mt); this._mt=setTimeout(()=>el.style.display='none',dur);
+  }
+
+  // ── Combat ──────────────────────────────────────────────────────
+  _damagePlayer(dmg){
+    const actual=Math.max(1,dmg-GS.def);
+    GS.hp=Math.max(0,GS.hp-actual);
+    this.player.hp=GS.hp;
+    this.player.invincible=1.2;
+    this.cameras.main.shake(120,0.007);
+    this.dmgTxt(this.player.x,this.player.y-22,'-'+actual,'#ff4444');
+    if(GS.hp<=0) this._gameOver();
+    this.updateHUD();
+  }
+
+  _onTouchEnemy(player,enemy){
+    if(player.invincible>0||enemy._dying||GS.barrierActive) return;
+    this._damagePlayer(enemy.atk);
+  }
+
+  _onTouchBoss(player,boss){
+    if(player.invincible>0||GS.barrierActive) return;
+    this._damagePlayer(boss.atk);
+  }
+
+  _hitEnemy(enemy,dmg,isAoE=false,source=null){
+    if(enemy._dying) return;
+    enemy.hp-=dmg;
+    this.dmgTxt(enemy.x,enemy.y-22,'-'+dmg,'#ffdd00');
+
+    // Knockback
+    if(source){
+      const ang=Math.atan2(enemy.y-this.player.y,enemy.x-this.player.x);
+      enemy.setVelocity(Math.cos(ang)*180,Math.sin(ang)*180);
+      this.time.delayedCall(200,()=>{ if(enemy?.active) enemy.setVelocity(0,0); });
+    }
+
+    this._drawEnemyHP(enemy);
+    if(enemy.hp<=0) this._killEnemy(enemy);
+
+    // Combo system
+    const now=this.time.now;
+    if(now-GS.lastHitTime<1500){
+      GS.combo++;
+      const maxCombo=3+GS.skills.combo;
+      if(GS.combo>=maxCombo){
+        const bonusDmg=GS.atk*2;
+        this.dmgTxt(this.player.x,this.player.y-40,'COMBO x'+GS.combo+'!','#ff6600');
+        if(enemy.active) this._hitEnemy(enemy,bonusDmg);
+        GS.combo=0;
+      }
+    } else { GS.combo=1; }
+    GS.lastHitTime=now;
+    GS.comboTimer=1.5;
+
+    const comboEl=document.getElementById('combo');
+    if(GS.combo>=2){ comboEl.textContent='COMBO x'+GS.combo; comboEl.style.display='block'; }
+    else comboEl.style.display='none';
+  }
+
+  _killEnemy(enemy){
+    enemy._dying=true;
+    const deathAnim=enemy.cfg.deathAnim;
+    const finish=()=>{
+      if(enemy.hpBg) enemy.hpBg.destroy();
+      if(enemy.hpFg) enemy.hpFg.destroy();
+      const gold=Phaser.Math.Between(enemy.cfg.gold[0],enemy.cfg.gold[1]);
+      GS.gold+=gold; GS.kills++; GS.xp+=enemy.cfg.xp;
+      this.dmgTxt(enemy.x,enemy.y-36,'+'+gold+'G','#ffd700');
+      this.dmgTxt(enemy.x,enemy.y-48,'+'+enemy.cfg.xp+' XP','#ffff44');
+      enemy.destroy();
+      this._checkLevelUp();
+      this.updateHUD();
+    };
+    if(deathAnim){ enemy.play(deathAnim,true); enemy.once('animationcomplete',finish); }
+    else { this.tweens.add({targets:enemy,alpha:0,duration:400,onComplete:finish}); }
+  }
+
+  _hitBoss(dmg){
+    if(!this.boss||!this.boss.active) return;
+    this.boss.hp=Math.max(0,this.boss.hp-dmg);
+    this.dmgTxt(this.boss.x,this.boss.y-30,'-'+dmg,'#ff88ff');
+    this._drawBossHP();
+
+    // Phase transition
+    if(this.boss.hp<300&&this.boss.phase===1){
+      this.boss.phase=2; this.boss.play('bs_p2',true);
+      this.boss.speed=90; this.boss.atk=40;
+      this.cameras.main.shake(300,0.015);
+      this.showMsg('PHASE 2!\nSHADOW KING ENRAGES!',2500);
+      // Summon 2 skeletons
+      this._createEnemy('skeleton',this.boss.x-60,this.boss.y);
+      this._createEnemy('skeleton',this.boss.x+60,this.boss.y);
+    }
+
+    if(this.boss.hp<=0){
+      this.boss.play('bs_atk',true);
+      this.boss.once('animationcomplete',()=>{
+        if(this.boss.hpBg) this.boss.hpBg.destroy();
+        if(this.boss.hpFg) this.boss.hpFg.destroy();
+        this.boss.destroy();
+        this.boss=null;
+        GS.bossDefeated=true; GS.gold+=200; GS.xp+=150;
+        document.getElementById('bossbar').style.display='none';
+        this.showMsg('SHADOW KING DEFEATED!\n+200G +150 XP\nVICTORY!',5000);
+        this.dmgTxt(wW/2,wH/2,'+200G','#ffd700');
+        this.updateHUD();
+      });
+    }
+  }
+
+  _checkLevelUp(){
+    const needed=GS.level*60;
+    if(GS.xp>=needed){
+      GS.xp-=needed; GS.level++;
+      GS.skillPoints++;
+      GS.maxHp+=20; GS.hp=GS.maxHp; GS.maxMp+=10; GS.mp=GS.maxMp;
+      calcStats();
+      this.showMsg('LEVEL UP! LV '+GS.level+'\n+1 SKILL POINT',2500);
+      this.cameras.main.flash(300,255,220,0,true);
+      this.renderSkillTree();
+      this.updateHUD();
+    }
+  }
+
+  // ── Skills ──────────────────────────────────────────────────────
+  castFireball(){
+    if(GS.skillCooldowns.fire>0||GS.skills.fireball===0){ if(GS.skills.fireball===0) this.showMsg('Unlock FIREBALL first!',1200); return; }
+    if(GS.mp<15){ this.dmgTxt(this.player.x,this.player.y-20,'NO MP!','#4af'); return; }
+    GS.mp-=15; GS.skillCooldowns.fire=3-GS.skills.fireball*0.5;
+    const angle=this.player.flipX?Math.PI:0;
+    this._spawnProjectile(this.player.x,this.player.y,Math.cos(angle)*280,Math.sin(angle)*280,0xff4400,GS.atk*1.8,'fire',8);
+    this.updateHUD();
+  }
+
+  castThunder(){
+    if(GS.skillCooldowns.thunder>0||GS.skills.thunder===0){ if(GS.skills.thunder===0) this.showMsg('Unlock THUNDER first!',1200); return; }
+    if(GS.mp<25){ this.dmgTxt(this.player.x,this.player.y-20,'NO MP!','#4af'); return; }
+    GS.mp-=25; GS.skillCooldowns.thunder=5;
+    const dmg=GS.atk*1.5*(1+GS.skills.thunder*0.3);
+    this.enemies.getChildren().forEach(e=>{
+      const d=Phaser.Math.Distance.Between(this.player.x,this.player.y,e.x,e.y);
+      if(d<120) this._hitEnemy(e,Math.floor(dmg),true,null);
+    });
+    if(this.boss){ const d=Phaser.Math.Distance.Between(this.player.x,this.player.y,this.boss.x,this.boss.y); if(d<120) this._hitBoss(Math.floor(dmg)); }
+    // Lightning visual
+    const lg=this.add.graphics().setDepth(15);
+    lg.lineStyle(3,0xffffaa,1); lg.beginPath(); lg.moveTo(this.player.x,this.player.y-60);
+    lg.lineTo(this.player.x+Phaser.Math.Between(-20,20),this.player.y);
+    lg.strokePath(); this.tweens.add({targets:lg,alpha:0,duration:300,onComplete:()=>lg.destroy()});
+    this.cameras.main.flash(100,255,255,0,true);
+    this.updateHUD();
+  }
+
+  castBarrier(){
+    if(GS.skillCooldowns.barrier>0||GS.skills.barrier===0){ if(GS.skills.barrier===0) this.showMsg('Unlock BARRIER first!',1200); return; }
+    if(GS.mp<20){ this.dmgTxt(this.player.x,this.player.y-20,'NO MP!','#4af'); return; }
+    GS.mp-=20; GS.skillCooldowns.barrier=8;
+    const dur=2+GS.skills.barrier*1;
+    GS.barrierActive=true; GS.barrierTimer=dur;
+    this.dmgTxt(this.player.x,this.player.y-24,'BARRIER!','#4488ff');
+    this.updateHUD();
+  }
+
+  _spawnProjectile(x,y,vx,vy,color,dmg,type,radius){
+    const g=this.add.graphics().setDepth(12);
+    g.fillStyle(color,1); g.fillCircle(0,0,radius||6);
+    g.lineStyle(2,0xffffff,0.5); g.strokeCircle(0,0,radius||6);
+    const obj=this.add.container(x,y,[g]).setDepth(12);
+    this.physics.add.existing(obj);
+    obj.body.setVelocity(vx,vy); obj.body.setCircle(radius||6);
+    obj.dmg=dmg; obj.projType=type;
+    this.projGroup.add(obj);
+    this.time.delayedCall(1800,()=>{ if(obj?.active) obj.destroy(); });
+    return obj;
+  }
+
+  _spawnEnemyProj(enemy,color,dmg){
+    const ang=Math.atan2(this.player.y-enemy.y,this.player.x-enemy.x);
+    const g=this.add.graphics().setDepth(12);
+    g.fillStyle(color,1); g.fillCircle(0,0,5);
+    const obj=this.add.container(enemy.x,enemy.y,[g]);
+    this.physics.add.existing(obj);
+    obj.body.setVelocity(Math.cos(ang)*160,Math.sin(ang)*160);
+    obj.body.setCircle(5); obj.dmg=dmg;
+    this.enemyProjGroup.add(obj);
+    this.time.delayedCall(2200,()=>{ if(obj?.active) obj.destroy(); });
+  }
+
+  _spawnEnemyWave(){
+    const TILE=24, wW=32*24, wH=24*24;
+    const types=this.mapDef.enemies?.map(e=>e.type)||['slime'];
+    const type=types[Phaser.Math.Between(0,types.length-1)];
+    let ex,ey,tries=0;
+    do{ ex=Phaser.Math.Between(TILE*2,wW-TILE*2); ey=Phaser.Math.Between(TILE*2,wH-TILE*2); tries++; }
+    while(Phaser.Math.Distance.Between(ex,ey,this.player.x,this.player.y)<180&&tries<15);
+    this._createEnemy(type,ex,ey);
+  }
+
+  // ── Overlap callbacks ───────────────────────────────────────────
+  _pickPotion(player,potion){
+    GS.hp=Math.min(GS.maxHp,GS.hp+30);
+    potion.destroy(); this.dmgTxt(player.x,player.y-22,'+30 HP','#44ff88');
+    this.updateHUD();
+  }
+
+  _openChest(player,chest){
+    if(chest.opened) return;
+    chest.opened=true;
+    chest.setTint(0x666666);
+    const roll=Math.random();
+    if(roll<0.4){ const gold=Phaser.Math.Between(15,40); GS.gold+=gold; this.dmgTxt(chest.x,chest.y-22,'+'+gold+'G','#ffd700'); }
+    else if(roll<0.65){ GS.xp+=30; this.dmgTxt(chest.x,chest.y-22,'+30 XP','#ffff44'); this._checkLevelUp(); }
+    else if(roll<0.85){ const weapon=Math.random()<0.5?'sword2':'shield1'; this._addItem(weapon); this.dmgTxt(chest.x,chest.y-22,'ITEM!','#4af'); }
+    else { GS.mp=GS.maxMp; this.dmgTxt(chest.x,chest.y-22,'FULL MP!','#66aaff'); }
+    this.updateHUD();
+  }
+
+  _touchPortal(player,portal){
+    if(portal._used) return;
+    const pd=portal.portalData;
+    if(pd.needKey&&!GS.hasKey){ this.showMsg('Need DUNGEON KEY!\nBuy from merchant.',2000); return; }
+    portal._used=true;
+    this.cameras.main.fade(400,0,0,0);
+    this.time.delayedCall(400,()=>{
+      GS.currentMap=pd.to; this.scene.restart({map:pd.to});
+    });
+  }
+
+
+  // ── Dialog system ───────────────────────────────────────────────
+  openDialog(npcId){
+    const data=NPC_DIALOGS[npcId]; if(!data) return;
+    document.getElementById('dialog-name').textContent=data.name;
+    document.getElementById('dialog-text').textContent=data.greeting;
+    const optsEl=document.getElementById('dialog-opts'); optsEl.innerHTML='';
+    data.opts.forEach(opt=>{
+      const btn=document.createElement('button');
+      btn.className='dialog-opt'; btn.textContent=opt.text;
+      btn.onclick=()=>this.dialogAction(opt.action);
+      optsEl.appendChild(btn);
+    });
+    document.getElementById('dialog').style.display='block';
+  }
+
+  dialogAction(action){
+    if(action==='close'){ document.getElementById('dialog').style.display='none'; }
+    else if(action==='shop'){ document.getElementById('dialog').style.display='none'; this.openShop(); }
+    else if(action==='accept_main_quest'){ GS.questLog.mainQuest='active'; document.getElementById('dialog').style.display='none'; this.showMsg('QUEST ACCEPTED:\nDefeat the Shadow King!',2500); }
+    else if(action==='quest_merchant'){
+      document.getElementById('dialog-text').textContent='Bring me a dungeon key and I will reward you with 100 gold!';
+      document.getElementById('dialog-opts').innerHTML='';
+      const btn=document.createElement('button'); btn.className='dialog-opt'; btn.textContent='Understood'; btn.onclick=()=>document.getElementById('dialog').style.display='none'; document.getElementById('dialog-opts').appendChild(btn);
+    }
+    else if(action==='guard_boss'){
+      document.getElementById('dialog-text').textContent='The Shadow King has two phases. In phase 2 he summons skeletons and his speed doubles. Use the BARRIER skill to survive!';
+      document.getElementById('dialog-opts').innerHTML='';
+      const btn=document.createElement('button'); btn.className='dialog-opt'; btn.textContent='Thanks'; btn.onclick=()=>document.getElementById('dialog').style.display='none'; document.getElementById('dialog-opts').appendChild(btn);
+    }
+  }
+
+  // ── Shop system ─────────────────────────────────────────────────
+  openShop(){
+    document.getElementById('shop-gold').textContent='Your gold: ★ '+GS.gold;
+    const itemsEl=document.getElementById('shop-items'); itemsEl.innerHTML='';
+    SHOP_ITEMS.forEach(itemId=>{
+      const item=ITEMS[itemId];
+      const row=document.createElement('div'); row.className='shop-item';
+      const info=document.createElement('div'); info.className='shop-item-info';
+      info.innerHTML=`<div style="color:#ffd700">${item.name}</div><div class="item-desc">${item.desc}</div>`;
+      const buyBtn=document.createElement('button'); buyBtn.className='shop-buy';
+      buyBtn.textContent='★'+item.price;
+      buyBtn.onclick=()=>{
+        if(GS.gold<item.price){ this.showMsg('Not enough gold!',1200); return; }
+        GS.gold-=item.price;
+        if(item.unique&&itemId==='key'){ GS.hasKey=true; this.showMsg('Dungeon Key acquired!',1500); }
+        else this._addItem(itemId);
+        document.getElementById('shop-gold').textContent='Your gold: ★ '+GS.gold;
+        this.updateHUD();
+      };
+      row.appendChild(info); row.appendChild(buyBtn);
+      itemsEl.appendChild(row);
+    });
+    document.getElementById('shop').style.display='block';
+  }
+
+  // ── Inventory system ────────────────────────────────────────────
+  _addItem(itemId){
+    if(GS.inventory.length<15){ GS.inventory.push(itemId); this.renderInventory(); }
+    else this.showMsg('Inventory full!',1200);
+  }
+
+  renderInventory(){
+    const grid=document.getElementById('inv-grid'); grid.innerHTML='';
+    for(let i=0;i<15;i++){
+      const slot=document.createElement('div'); slot.className='inv-slot';
+      const itemId=GS.inventory[i];
+      if(itemId){
+        const item=ITEMS[itemId];
+        const isEq=Object.values(GS.equipped).includes(itemId);
+        if(isEq) slot.classList.add('equipped');
+        slot.innerHTML=`<span style="font-size:7px;color:${isEq?'#4af':'#ccc'}">${item.name.replace(' ','\n')}</span>`;
+        // Show quantity for stackable
+        const qty=GS.inventory.filter(x=>x===itemId).length;
+        if(qty>1){ const qel=document.createElement('div'); qel.className='qty'; qel.textContent='x'+qty; slot.appendChild(qel); }
+        slot.onclick=()=>this._useItem(itemId, i);
+        slot.title=item.desc;
+      }
+      grid.appendChild(slot);
+    }
+    this._renderInvStats();
+  }
+
+  _renderInvStats(){
+    const el=document.getElementById('inv-stats');
+    el.innerHTML=`ATK: ${GS.atk} &nbsp; DEF: ${GS.def} &nbsp; SPD: ${GS.spd}<br>Weapon: ${GS.equipped.weapon?ITEMS[GS.equipped.weapon].name:'None'}<br>Armor: ${GS.equipped.armor?ITEMS[GS.equipped.armor].name:'None'}<br>Ring: ${GS.equipped.ring?ITEMS[GS.equipped.ring].name:'None'}`;
+  }
+
+  _useItem(itemId, idx){
+    const item=ITEMS[itemId]; if(!item) return;
+    if(item.hp){ GS.hp=Math.min(GS.maxHp,GS.hp+item.hp); GS.inventory.splice(idx,1); this.dmgTxt(this.player.x,this.player.y-22,'+'+item.hp+' HP','#44ff88'); this.updateHUD(); }
+    else if(item.slot){
+      if(GS.equipped[item.slot]===itemId){ GS.equipped[item.slot]=null; }
+      else { GS.equipped[item.slot]=itemId; }
+      calcStats();
+      this.dmgTxt(this.player.x,this.player.y-22,item.name,'#4af');
+      this.updateHUD();
+    }
+    this.renderInventory();
+  }
+
+  toggleInv(){
+    const el=document.getElementById('inv');
+    el.style.display=el.style.display==='none'?'block':'none';
+    if(el.style.display==='block') this.renderInventory();
+  }
+
+  // ── Skill Tree ──────────────────────────────────────────────────
+  renderSkillTree(){
+    document.getElementById('sp-display').textContent='Skill Points: '+GS.skillPoints;
+    const container=document.getElementById('skill-nodes'); container.innerHTML='';
+    SKILL_TREE_DATA.forEach(sk=>{
+      const node=document.createElement('div'); node.className='skill-node';
+      const lv=GS.skills[sk.id]||0;
+      const req=sk.requires;
+      const isLocked=req&&(GS.skills[req]||0)<1;
+      const isMaxed=lv>=sk.maxLv;
+      if(isLocked) node.classList.add('locked');
+      else if(isMaxed) node.classList.add('maxed');
+      else if(lv>0) node.classList.add('unlocked');
+      node.innerHTML=`<span class="sname">${sk.name}</span><span class="slvl">LV ${lv}/${sk.maxLv}</span><div class="sdesc">${sk.desc}</div>`;
+      if(!isLocked&&!isMaxed) node.onclick=()=>this._learnSkill(sk.id);
+      container.appendChild(node);
+    });
+  }
+
+  _learnSkill(skillId){
+    if(GS.skillPoints<=0){ this.showMsg('No skill points!',1200); return; }
+    const sk=SKILL_TREE_DATA.find(s=>s.id===skillId); if(!sk) return;
+    if((GS.skills[skillId]||0)>=sk.maxLv) return;
+    GS.skillPoints--; GS.skills[skillId]=(GS.skills[skillId]||0)+1;
+    calcStats(); this.renderSkillTree(); this.updateHUD();
+    this.showMsg(sk.name+' LV '+(GS.skills[skillId]),1500);
+  }
+
+  toggleSkillTree(){
+    const el=document.getElementById('skilltree');
+    el.style.display=el.style.display==='none'?'block':'none';
+    if(el.style.display==='block') this.renderSkillTree();
+  }
+
+  _gameOver(){
+    this.physics.pause();
+    this.showMsg('YOU DIED\n★ '+GS.gold+' G   ☠ '+GS.kills,99999);
+    this.time.delayedCall(4000,()=>{
+      // Reset HP but keep items/level
+      GS.hp=GS.maxHp; GS.mp=GS.maxMp; GS.currentMap='forest';
+      this.scene.restart({map:'forest'});
+    });
+  }
+
+  // ═══════════════════════════════════════════════════════════════
+  // UPDATE LOOP
+  // ═══════════════════════════════════════════════════════════════
+  update(time,delta){
+    const dt=delta/1000;
+    if(!this.player||!this.player.active) return;
+
+    // ── NPC proximity — show TALK button ──
+    let foundNPC=null;
+    if(this.npcGroup){
+      this.npcGroup.getChildren().forEach(npc=>{
+        const d=Phaser.Math.Distance.Between(this.player.x,this.player.y,npc.x,npc.y);
+        if(d<45) foundNPC=npc.npcId;
+      });
+    }
+    this._nearbyNPC=foundNPC;
+    const talkEl=document.getElementById('talkbtn');
+    if(foundNPC&&!this._uiOpen()) talkEl.style.display='block';
+    else talkEl.style.display='none';
+
+    // ── MP regen ──
+    GS.mpRegenAccum+=dt;
+    if(GS.mpRegenAccum>=1){
+      GS.mpRegenAccum=0;
+      const regen=1+GS.skills.mp_regen*2;
+      GS.mp=Math.min(GS.maxMp,GS.mp+regen);
+      this.updateHUD();
+    }
+
+    // ── Skill cooldowns ──
+    ['fire','thunder','barrier'].forEach(sk=>{
+      if(GS.skillCooldowns[sk]>0) GS.skillCooldowns[sk]-=dt;
+    });
+    if(GS.barrierActive){
+      GS.barrierTimer-=dt;
+      if(GS.barrierTimer<=0){ GS.barrierActive=false; }
+    }
+
+    // ── Barrier visual ──
+    this.barrierGfx.clear();
+    if(GS.barrierActive){
+      this.barrierGfx.lineStyle(3,0x4488ff,0.5+0.3*Math.sin(time*0.008));
+      this.barrierGfx.strokeCircle(this.player.x,this.player.y,20);
+    }
+
+    // ── Player movement ──
+    if(!this._uiOpen()){
+      const k=this.keys, joy=this.joy;
+      let vx=0,vy=0;
+      if(k.lt.isDown||k.l2.isDown) vx=-1; if(k.rt.isDown||k.r2.isDown) vx=1;
+      if(k.up.isDown||k.u2.isDown) vy=-1; if(k.dn.isDown||k.d2.isDown) vy=1;
+      if(joy.active){ const m=Math.sqrt(joy.dx**2+joy.dy**2); if(m>6){vx=joy.dx/44;vy=joy.dy/44;} }
+      if(vx&&vy){vx*=0.707;vy*=0.707;}
+      this.player.setVelocity(vx*GS.spd,vy*GS.spd);
+      if(vx<0) this.player.setFlipX(true); else if(vx>0) this.player.setFlipX(false);
+
+      // Player animation
+      if(!this.player.attacking){
+        const moving=vx||vy, cur=this.player.anims.currentAnim?.key;
+        if(moving&&cur!=='k_run')  this.player.play('k_run',true);
+        if(!moving&&cur!=='k_idle') this.player.play('k_idle',true);
+      }
+    } else { this.player.setVelocity(0,0); }
+
+    // Invincibility blink
+    if(this.player.invincible>0){
+      this.player.invincible-=dt;
+      this.player.setAlpha(Math.floor(this.player.invincible*12)%2?0.3:1);
+    } else this.player.setAlpha(1);
+
+    // Combo timer
+    if(GS.comboTimer>0){
+      GS.comboTimer-=dt;
+      if(GS.comboTimer<=0){ GS.combo=0; document.getElementById('combo').style.display='none'; }
+    }
+
+    // ── Sync GS.hp ──
+    GS.hp=this.player.hp||GS.hp;
+
+    // ── Enemy AI ──
+    this.enemies.getChildren().forEach(e=>{
+      if(!e.active||e._dying) return;
+      const dist=Phaser.Math.Distance.Between(this.player.x,this.player.y,e.x,e.y);
+      e.stateTimer-=dt;
+
+      if(dist<220){
+        if(e.aiState!=='chase'){ e.aiState='chase'; e.play(e.cfg.chaseAnim,true); }
+        // Ranged enemies shoot instead of chase
+        if(e.cfg.ranged&&dist>80){
+          e.setVelocity(0,0);
+          e.shootTimer=(e.shootTimer||0)-dt;
+          if(e.shootTimer<=0){ e.shootTimer=2.5; this._spawnEnemyProj(e,e.cfg.projColor||0xff0000,e.atk); }
+        } else {
+          const ang=Math.atan2(this.player.y-e.y,this.player.x-e.x);
+          e.setVelocity(Math.cos(ang)*e.speed,Math.sin(ang)*e.speed);
+          e.setFlipX(e.body.velocity.x<0);
+        }
+      } else {
+        if(e.aiState!=='idle'||e.stateTimer<=0){
+          e.aiState='idle'; e.stateTimer=Phaser.Math.Between(1,3);
+          e.idleVx=Phaser.Math.Between(-1,1)*22; e.idleVy=Phaser.Math.Between(-1,1)*22;
+          e.play(e.cfg.idleAnim,true);
+        }
+        e.setVelocity(e.idleVx,e.idleVy);
+      }
+
+      // Auto-melee attack on close contact
+      if(dist<32&&!e._hitCooldown){
+        e._hitCooldown=true;
+        if(!this.player.attacking){
+          this.player.attacking=true; this.player.play('k_attack',true);
+          this.player.once('animationcomplete',()=>{ this.player.attacking=false; });
+        }
+        this.time.delayedCall(700,()=>{ if(e?.active) e._hitCooldown=false; });
+        this._hitEnemy(e,GS.atk,false,this.player);
+      }
+      this._drawEnemyHP(e);
+    });
+
+    // ── Boss AI ──
+    if(this.boss&&this.boss.active){
+      const bd=Phaser.Math.Distance.Between(this.player.x,this.player.y,this.boss.x,this.boss.y);
+      const bSpd=this.boss.phase===2?90:50;
+      const ang=Math.atan2(this.player.y-this.boss.y,this.player.x-this.boss.x);
+      this.boss.setVelocity(Math.cos(ang)*bSpd,Math.sin(ang)*bSpd);
+      this.boss.setFlipX(this.boss.body.velocity.x<0);
+
+      // Boss ranged attack
+      this.boss.shootTimer-=dt;
+      if(this.boss.shootTimer<=0){
+        this.boss.shootTimer=this.boss.phase===2?1.5:3;
+        this.boss.play('bs_atk',true);
+        this.boss.once('animationcomplete',()=>{ if(this.boss?.active) this.boss.play(this.boss.phase===2?'bs_p2':'bs_idle'); });
+        // Shoot 3 spread projectiles in phase 2
+        const numProj=this.boss.phase===2?3:1;
+        for(let i=0;i<numProj;i++){
+          const spread=(i-(numProj-1)/2)*0.35;
+          const projAng=ang+spread;
+          this._spawnEnemyProj({x:this.boss.x,y:this.boss.y,active:true},0xff00ff,this.boss.atk);
+        }
+      }
+
+      // Boss melee
+      if(bd<50&&!this.boss._hitCooldown){
+        this.boss._hitCooldown=true;
+        this.time.delayedCall(600,()=>{ this.boss._hitCooldown=false; });
+        if(!this._uiOpen()) this._onTouchBoss(this.player,this.boss);
+      }
+
+      this._drawBossHP();
+
+      // Auto-attack boss on contact
+      if(bd<55&&!this.boss._playerHitCooldown){
+        this.boss._playerHitCooldown=true;
+        this.time.delayedCall(800,()=>{ this.boss._playerHitCooldown=false; });
+        this._hitBoss(GS.atk);
+      }
+    }
+
+    // Periodic HUD update for cooldowns
+    this.updateHUD();
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// BOOT
+// ═══════════════════════════════════════════════════════════════════
+const game = new Phaser.Game({
+  type:Phaser.AUTO, width:window.innerWidth, height:window.innerHeight,
+  backgroundColor:'#1a3a1a',
+  physics:{default:'arcade',arcade:{gravity:{y:0},debug:false}},
+  scene:[GameScene],
+  scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH,width:window.innerWidth,height:window.innerHeight},
+  parent:document.body,
+  render:{pixelArt:true,antialias:false},
+});
+window.addEventListener('resize',()=>game.scale.resize(window.innerWidth,window.innerHeight));
+</script>
+</body>
+</html>
